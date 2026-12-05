@@ -1,22 +1,84 @@
 // hud.js — the console furniture that rides on every scene: the top HUD bar with the
-// voyage's figures, the captain's-log panel, discovery banners and the hint strip.
+// voyage's figures, the objective strip under it, the captain's-log panel, discovery
+// banners and the hint strip.
 //
-// The HUD always shows the same five reads, in the same places, whatever the scene:
-// FUEL with its bar, CREDITS, DATA, the ARTIFACT count with the OUTER RIM chip, and
-// the DAY with SUPPLIES. A screenshot of any scene therefore carries the game's
-// resource figures and its progression at a glance.
+// The HUD always shows the same reads, in the same places, whatever the scene: FUEL
+// with its bar, CREDITS, DATA, the sector SURVEY percentage, the ARTIFACT count with
+// the OUTER RIM chip, and the DAY with SUPPLIES. Directly beneath it, the objective
+// strip names the current numbered objective and the voyage's tallies — FINDS and
+// WORLDS CHARTED — so a screenshot of any scene carries the game's resources AND
+// its progression as large, readable figures.
 
 import { panel, chip, INK, DIM, GOLD, RED, GREEN } from './render.js';
-import { ARTIFACTS } from './codex.js';
+import { ARTIFACTS, CODEX } from './codex.js';
+import { BODIES, BODY_BY_ID } from './bodies.js';
 
 export const HUD_HEIGHT = 56;
+export const OBJECTIVE_HEIGHT = 30;
+
+/** How much of the sector the charts cover: bodies scanned over bodies there are. */
+export function surveyOf(state) {
+  const scanned = state.scannedIds.length;
+  const total = BODIES.length;
+  return { scanned, total, pct: Math.round((100 * scanned) / total) };
+}
+
+/**
+ * The voyage as four numbered objectives. The first three are the artifacts, in
+ * recovery order; the fourth is the rim itself. Returns the current objective's
+ * number, its text, and whether the voyage's chart-work is done.
+ */
+export function objectiveOf(state) {
+  const next = ARTIFACTS.find((a) => !state.foundIds.includes(a.id));
+  if (next) {
+    const n = ARTIFACTS.indexOf(next) + 1;
+    return {
+      n, total: 4,
+      text: `RECOVER THE ${next.name} — ${BODY_BY_ID[next.where].name} · ARTIFACTS ${n - 1}/3`,
+    };
+  }
+  const rim = ['whisper-signal', 'nimbus-vault'].filter((id) => state.foundIds.includes(id)).length;
+  return { n: 4, total: 4, text: `WORK THE RIM — ANSWER WHISPER · OPEN THE NIMBUS VAULT · RIM FINDS ${rim}/2` };
+}
+
+/** The objective strip: a full-width band directly under the HUD, on every scene. */
+export function drawObjectiveBar(ctx, state, w = 1280) {
+  const y = HUD_HEIGHT;
+  const grad = ctx.createLinearGradient(0, y, 0, y + OBJECTIVE_HEIGHT);
+  grad.addColorStop(0, 'rgba(24, 18, 4, 0.94)');
+  grad.addColorStop(1, 'rgba(10, 12, 20, 0.94)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, y, w, OBJECTIVE_HEIGHT);
+  ctx.fillStyle = 'rgba(255, 207, 110, 0.55)';
+  ctx.fillRect(0, y + OBJECTIVE_HEIGHT - 1, w, 1);
+
+  const obj = objectiveOf(state);
+  const survey = surveyOf(state);
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 13.5px "Segoe UI", system-ui, sans-serif';
+  ctx.fillStyle = GOLD;
+  ctx.fillText(`OBJECTIVE ${obj.n}/${obj.total}`, 16, y + OBJECTIVE_HEIGHT / 2 + 0.5);
+  const ow = ctx.measureText(`OBJECTIVE ${obj.n}/${obj.total}`).width;
+  ctx.font = '600 12.5px "Segoe UI", system-ui, sans-serif';
+  ctx.fillStyle = INK;
+  ctx.fillText(`— ${obj.text}`, 16 + ow + 10, y + OBJECTIVE_HEIGHT / 2 + 0.5);
+
+  ctx.textAlign = 'right';
+  ctx.font = '700 12.5px "Segoe UI", system-ui, sans-serif';
+  ctx.fillStyle = GOLD;
+  ctx.fillText(`FINDS ${state.foundIds.length}/${CODEX.length}`, w - 268, y + OBJECTIVE_HEIGHT / 2 + 0.5);
+  ctx.fillStyle = INK;
+  ctx.fillText(`WORLDS CHARTED ${survey.scanned}/${survey.total} · SURVEY ${survey.pct}%`, w - 16, y + OBJECTIVE_HEIGHT / 2 + 0.5);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+}
 
 /** A labelled figure with a small bar under it, inside the HUD bar. */
 function figureWithBar(ctx, x, label, text, frac, colour) {
   ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = DIM;
   ctx.fillText(label, x, 20);
-  ctx.font = '700 17px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '700 18px "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = INK;
   ctx.fillText(text, x, 40);
   const tw = ctx.measureText(text).width;
@@ -31,7 +93,7 @@ function figure(ctx, x, label, text, colour = INK) {
   ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = DIM;
   ctx.fillText(label, x, 20);
-  ctx.font = '700 17px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '700 18px "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = colour;
   ctx.fillText(text, x, 40);
 }
@@ -53,17 +115,19 @@ export function drawHud(ctx, state, w = 1280) {
   ctx.fillStyle = DIM;
   ctx.fillText('THE PALE REACH · SECTOR VOYAGE', 16, 44);
 
-  figureWithBar(ctx, 252, 'FUEL', `${Math.round(state.fuel)} / 100`, state.fuel / 100, '#57c7dd');
-  figure(ctx, 446, 'CREDITS', `${state.credits} cr`);
-  figure(ctx, 566, 'DATA', `${state.data}`);
+  const survey = surveyOf(state);
+  figureWithBar(ctx, 240, 'FUEL', `${Math.round(state.fuel)} / 100`, state.fuel / 100, '#57c7dd');
+  figure(ctx, 428, 'CREDITS', `${state.credits} cr`);
+  figure(ctx, 540, 'DATA', `${state.data}`);
+  figureWithBar(ctx, 624, 'SURVEY', `${survey.pct}%`, survey.pct / 100, '#b48cff');
   const found = ARTIFACTS.filter((a) => state.foundIds.includes(a.id)).length;
-  figure(ctx, 662, 'ARTIFACTS', `${found} / 3`, GOLD);
+  figure(ctx, 762, 'ARTIFACTS', `${found} / 3`, GOLD);
   if (found >= 3) {
-    chip(ctx, 770, 18, 'OUTER RIM OPEN', '#062b14', GREEN);
+    chip(ctx, 862, 18, 'OUTER RIM OPEN', '#062b14', GREEN);
   } else {
-    chip(ctx, 770, 18, 'OUTER RIM LOCKED', '#2b0d06', RED);
+    chip(ctx, 862, 18, 'OUTER RIM LOCKED', '#2b0d06', RED);
   }
-  figureWithBar(ctx, 1036, `DAY ${state.day} · SUPPLIES`, `${Math.round(state.supplies)}%`, state.supplies / 100, '#8df0a4');
+  figureWithBar(ctx, 1052, `DAY ${state.day} · SUPPLIES`, `${Math.round(state.supplies)}%`, state.supplies / 100, '#8df0a4');
 }
 
 /** Wrap one string to a pixel width; returns the lines (at most maxLines). */

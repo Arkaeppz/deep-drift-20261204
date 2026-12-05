@@ -11,11 +11,11 @@
 // Scenes are also how the maker's screenshots are taken: ?shot=map|scan|surface|
 // codex renders one composed, deterministic frame of that scene (see shots.json).
 
-import { BODY_BY_ID, LANES, laneBetween } from './bodies.js';
+import { BODY_BY_ID, BODY_CLASSES, LANES, laneBetween } from './bodies.js';
 import { CODEX, CODEX_BY_ID, OPENING_LOG, CANON_LOG, HINTS } from './codex.js';
 import { CRAFT, drawKestrel, drawMule, drawFirefly } from './craft.js';
 import { drawSpace, panel, INK, DIM, GOLD, RED, GREEN } from './render.js';
-import { drawHud, drawLogPanel, drawBanner, drawHint, wrapText } from './hud.js';
+import { drawHud, drawObjectiveBar, drawLogPanel, drawBanner, drawHint, wrapText } from './hud.js';
 import {
   drawStarMap, beginAutoFlight, updateFlight, placeShipAtBody,
   laneCost, laneLocked, pushLog, burnSupplies, coverCourseCard,
@@ -53,7 +53,7 @@ function canonState() {
   s.supplies = 62;
   s.foundIds = ['belt-tithe', 'starforge-plate', 'glass-eel-song'];
   s.foundDay = { 'belt-tithe': 6, 'starforge-plate': 9, 'glass-eel-song': 11 };
-  s.scannedIds = ['belt', 'hollow', 'pelagos', 'sable'];
+  s.scannedIds = ['belt', 'hollow', 'pelagos', 'sable', 'brine'];
   s.surveyed = { sable: [true, false, false] };
   s.log = [...CANON_LOG];
   s.atBody = 'kepler';
@@ -263,7 +263,7 @@ function drawTitle(t) {
   ctx.fillText('A SECTOR VOYAGE IN THE PALE REACH', 640, 200);
   ctx.font = '13px "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = DIM;
-  ctx.fillText('Ten named worlds · twelve priced lanes · three artifacts · one locked rim', 640, 452);
+  ctx.fillText('Sixteen named worlds · nineteen priced lanes · three artifacts · one locked rim', 640, 452);
   drawMule(ctx, 300, 540, 0.1, 1.15, 0.3, t);
   drawFirefly(ctx, 980, 528, 2.0, t * 4);
   ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
@@ -330,16 +330,16 @@ function drawCodex() {
   drawSpace(ctx, W, H, 'codex');
   ctx.font = '800 22px "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = INK;
-  ctx.fillText('THE CODEX — WHAT THE REACH HAS GIVEN UP', 24, 92);
+  ctx.fillText('THE CODEX — WHAT THE REACH HAS GIVEN UP', 24, 122);
   ctx.font = '11.5px "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = DIM;
-  ctx.fillText('Eight finds. Three are artifacts; with all three aboard, the OUTER RIM lanes open. Every effect below is in force, not flavour.', 24, 114);
+  ctx.fillText('Eight finds. Three are artifacts; with all three aboard, the OUTER RIM lanes open. Every effect below is in force, not flavour.', 24, 144);
 
   CODEX.forEach((entry, i) => {
     const col = i % 4;
     const row = Math.floor(i / 4);
     const x = 24 + col * 312;
-    const y = 130 + row * 196;
+    const y = 158 + row * 194;
     const found = s.foundIds.includes(entry.id);
     panel(ctx, x, y, 296, 182, found ? 'rgba(255, 207, 110, 0.7)' : undefined);
     ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
@@ -362,14 +362,20 @@ function drawCodex() {
       ctx.fillStyle = DIM;
       ctx.font = '700 10.5px "Segoe UI", system-ui, sans-serif';
       ctx.fillText('— NOT RECOVERED —', x + 12, y + 116);
+      const home = BODY_BY_ID[entry.where];
+      ctx.font = '10.5px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(`${home.name} · ${BODY_CLASSES[home.cls].toUpperCase()} · ${home.temp}`, x + 12, y + 138);
+      ctx.fillText(s.scannedIds.includes(entry.where)
+        ? 'World charted — the find is still down there, waiting.'
+        : 'World uncharted — fly there and look.', x + 12, y + 154);
     }
   });
 
   // the fleet row: the three craft, drawn and captioned
-  const fy = 540;
+  const fy = 546;
   CRAFT.forEach((craft, i) => {
     const x = 24 + i * 416;
-    panel(ctx, x, fy, 400, 160);
+    panel(ctx, x, fy, 400, 156);
     if (craft.id === 'kestrel') drawKestrel(ctx, x + 84, fy + 66, -0.15, 1.5, 0.4, state.t);
     if (craft.id === 'mule') drawMule(ctx, x + 84, fy + 66, 0, 1.25, 0.3, state.t);
     if (craft.id === 'firefly') drawFirefly(ctx, x + 84, fy + 62, 2.1, state.t * 4);
@@ -454,6 +460,7 @@ function render() {
       return;
   }
   drawHud(ctx, s);
+  drawObjectiveBar(ctx, s);
   if (s.banner && s.t < s.banner.until && s.scene !== 'codex') {
     drawBanner(ctx, 640, 150, s.banner.title, s.banner.sub);
   }
@@ -481,6 +488,7 @@ function renderShot() {
     drawCodex();
   }
   drawHud(ctx, s);
+  drawObjectiveBar(ctx, s);
   window.__shotReady = true;
 }
 

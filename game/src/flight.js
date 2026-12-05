@@ -1,7 +1,7 @@
 // flight.js — the star map and the flying between bodies.
 //
-// The map is the game's home screen and its cover: ten bodies, twelve lanes with
-// their fuel costs printed beside the lines, the rim drawn as a dashed red boundary
+// The map is the game's home screen and its cover: sixteen bodies, nineteen lanes
+// with their fuel costs printed beside the lines, the rim drawn as a dashed red boundary
 // with two locked lanes beyond it, the captain's log in the corner, and Kestrel
 // herself mid-burn on whatever course is laid. Flight itself is two modes: burn by
 // hand (thrust and drift, fuel by the second) or hand the lane to the autopilot,
@@ -211,12 +211,36 @@ function drawLane(ctx, state, lane, view) {
   ctx.textBaseline = 'alphabetic';
 }
 
+/** The chart grid under the map: faint graticule lines with lettered columns. */
+function drawChartGrid(ctx) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(110, 180, 220, 0.055)';
+  ctx.lineWidth = 1;
+  for (let gx = 160; gx < 1280; gx += 160) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 86);
+    ctx.lineTo(gx, 720);
+    ctx.stroke();
+  }
+  for (let gy = 240; gy < 720; gy += 160) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(1280, gy);
+    ctx.stroke();
+  }
+  ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(127, 168, 189, 0.5)';
+  'ABCDEFGH'.split('').forEach((ch, i) => ctx.fillText(ch, 76 + i * 160, 100));
+  ctx.restore();
+}
+
 /**
  * The star map scene. `view` describes the composed moment:
  * { t, shipX, shipY, shipAngle, shipFlame, route, fireflyAt, muleAt }.
  */
 export function drawStarMap(ctx, state, view) {
   drawSpace(ctx, 1280, 720, 'map');
+  drawChartGrid(ctx);
   drawRimBoundary(ctx);
   for (const lane of LANES) drawLane(ctx, state, lane, view);
 

@@ -1,6 +1,6 @@
-// bodies.js — the Pale Reach: the ten named bodies of the sector and the twelve
-// priced lanes between them. This file is data plus lookups; all drawing lives in
-// render.js and all rules in the scene files.
+// bodies.js — the Pale Reach: the sixteen named bodies of the sector and the
+// nineteen priced lanes between them. This file is data plus lookups; all drawing
+// lives in render.js and all rules in the scene files.
 //
 // The sector is laid out on the 1280x720 star map. The inner bodies are safe and
 // thin; the two rim bodies (WHISPER, NIMBUS-9) sit behind the OUTER RIM lanes, which
@@ -17,6 +17,9 @@ export const BODY_CLASSES = {
   ocean: 'Ocean world',
   moon: 'Moon',
   belt: 'Asteroid belt',
+  lava: 'Volcanic world',
+  jungle: 'Jungle world',
+  comet: 'Comet',
 };
 
 export const BODIES = [
@@ -80,17 +83,53 @@ export const BODIES = [
     blurb: 'A slow river of nickel-iron. Rich, loud on the hull, and honest about both.',
     scanFind: 'belt-tithe',
   },
+  {
+    id: 'orison', name: 'ORISON', cls: 'gas', x: 1000, y: 182, r: 33, sub: 'RINGED GIANT · RINGS HUM IN B-FLAT', rings: true,
+    temp: '98 K', grav: '1.87 g', moons: 5, landable: false, rim: false,
+    blurb: 'A ringed giant whose rings hum in B-flat. Shepherd moons keep the lanes between the ice.',
+    scanFind: null,
+  },
+  {
+    id: 'pilgrim', name: 'THE PILGRIM', cls: 'comet', x: 238, y: 148, r: 15, sub: 'COMET · 412-YEAR RETURN',
+    temp: '−210 °C', grav: '0.00 g', moons: 0, landable: false, rim: false,
+    blurb: 'A dirty snowball on a 412-year errand. It has seen the Reach change and kept the receipts in ice.',
+    scanFind: null,
+  },
+  {
+    id: 'brine', name: 'BRINE', cls: 'ocean', x: 118, y: 348, r: 25, sub: 'OCEAN · BRINE REEFS',
+    temp: '4 °C', grav: '0.93 g', moons: 1, landable: false, rim: false,
+    blurb: 'A cold sea over bright reefs of salt. The currents write and erase the same map daily.',
+    scanFind: null,
+  },
+  {
+    id: 'farlight', name: 'FARLIGHT', cls: 'station', x: 764, y: 142, r: 16,
+    temp: '20 °C', grav: '0.97 g', moons: 0, landable: false, rim: false,
+    blurb: 'A one-family outpost on the rim road: fuel, repairs, and no questions after midnight.',
+    scanFind: null,
+  },
+  {
+    id: 'cinder', name: 'CINDER', cls: 'lava', x: 800, y: 648, r: 23, sub: 'VOLCANIC · RIVERS OF GLASS',
+    temp: '1,140 °C', grav: '1.12 g', moons: 0, landable: true, rim: false,
+    blurb: 'A young world still arguing with its own crust. Rivers of glass cool into roads.',
+    surfaceFind: null,
+  },
+  {
+    id: 'solace', name: 'SOLACE', cls: 'jungle', x: 520, y: 648, r: 24, sub: 'JUNGLE · THE GREEN DARK',
+    temp: '31 °C', grav: '1.02 g', moons: 2, landable: true, rim: false,
+    blurb: 'A green dark that breathes. The canopy has opinions about visitors, and expresses them.',
+    surfaceFind: null,
+  },
 ];
 
 export const BODY_BY_ID = Object.fromEntries(BODIES.map((b) => [b.id, b]));
 
-// The twelve lanes. `fuel` is printed on the map beside the line and is exactly what
+// The nineteen lanes. `fuel` is printed on the map beside the line and is exactly what
 // the autopilot charges to fly it; `rim` lanes stay locked until the artifacts are in.
 export const LANES = [
   { a: 'meridian', b: 'sable', fuel: 14 },
   { a: 'meridian', b: 'pelagos', fuel: 11 },
   { a: 'meridian', b: 'belt', fuel: 16 },
-  { a: 'sable', b: 'kepler', fuel: 13, labelAt: 0.3 },
+  { a: 'sable', b: 'kepler', fuel: 13, labelAt: 0.75 },
   { a: 'pelagos', b: 'kepler', fuel: 18, labelAt: 0.72 },
   { a: 'belt', b: 'hollow', fuel: 12, labelAt: 0.35 },
   { a: 'sable', b: 'belt', fuel: 15 },
@@ -99,6 +138,13 @@ export const LANES = [
   { a: 'sable', b: 'korvath', fuel: 19 },
   { a: 'korvath', b: 'whisper', fuel: 17, rim: true },
   { a: 'tess', b: 'nimbus', fuel: 15, rim: true, labelAt: 0.3 },
+  { a: 'meridian', b: 'pilgrim', fuel: 12 },
+  { a: 'pelagos', b: 'brine', fuel: 10 },
+  { a: 'korvath', b: 'orison', fuel: 9 },
+  { a: 'orison', b: 'whisper', fuel: 12, rim: true, labelAt: 0.62 },
+  { a: 'hollow', b: 'farlight', fuel: 8 },
+  { a: 'kepler', b: 'cinder', fuel: 11, labelAt: 0.35 },
+  { a: 'sable', b: 'solace', fuel: 12 },
 ];
 
 /** Days a lane takes: roughly a day per six fuel, never less than one. */
