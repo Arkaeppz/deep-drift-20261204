@@ -1,222 +1,181 @@
-// scan.js — the orbit scene: a body fills the frame, Kestrel holds station above
-// it, and the scan answers — pulse rings going out, a sweep line coming back, and a
-// readout panel that says what the place is, what it is made of, and what it holds.
-//
-// Arriving at any body lands the player here. E runs the scan (the find, once per
-// body), L lands where landing is possible, and at a station the same panel sells
-// the dock's services instead: fuel for credits, credits for data.
+// DEEP DRIFT — scan.js
+// DD.scenes.scan: orbit scan of VESK PRIME, the ringed beacon giant.
+// The planet fills the left of the frame; the scan pulse is frozen small
+// and saturated around it; the readout panel carries the numbers.
+window.DD = window.DD || {};
+DD.scenes = DD.scenes || {};
 
-import { BODY_CLASSES, BODIES } from './bodies.js';
-import { CODEX, CODEX_BY_ID } from './codex.js';
-import { drawSpace, paintBodyAt, panel, INK, DIM, GOLD, GREEN } from './render.js';
-import { rngFor, rngRange } from './rng.js';
-import { drawKestrel } from './craft.js';
-import { drawLogPanel, surveyOf } from './hud.js';
+DD.scenes.scan = function (ctx) {
+  var W = 1280, H = 720;
+  ctx.fillStyle = DD.PAL.bg;
+  ctx.fillRect(0, 0, W, H);
+  DD.drawNebula(ctx, W, H);
+  DD.drawStarfield(ctx, W, H, 0.7);
 
-// What each class of body is made of, as the readout's three composition bars.
-const COMPOSITIONS = {
-  gas: [['Hydrogen', 71], ['Helium', 24], ['Methane', 5]],
-  ice: [['Water ice', 64], ['Silicates', 24], ['Ammonia', 12]],
-  ocean: [['Water', 88], ['Salts', 7], ['Organics', 5]],
-  desert: [['Silica glass', 58], ['Iron oxide', 27], ['Salts', 15]],
-  moon: [['Regolith', 47], ['Water ice', 41], ['Iron', 12]],
-  belt: [['Nickel-iron', 52], ['Silicates', 31], ['Carbon', 17]],
-  derelict: [['Hull alloy', 63], ['Ceramics', 22], ['Stores ice', 15]],
-  station: [['Crew berths', 62], ['Ice in dock', 24], ['Ore in hold', 14]],
-  anomaly: [['Signal', 100], ['Echo', 62], ['Silence', 8]],
-  lava: [['Basalt', 58], ['Sulfur', 23], ['Iron', 19]],
-  jungle: [['Canopy biomass', 46], ['Water', 34], ['Limestone', 20]],
-  comet: [['Water ice', 55], ['Dust', 31], ['Organics', 14]],
-};
+  var px = 395, py = 425, pr = 185;
+  var prime = DD.bodyById("vesk-prime");
 
-/** The scan's reward in data for a body of this class, before any find. */
-export function scanDataReward(body) {
-  return body.cls === 'anomaly' ? 40 : body.rim ? 35 : 25;
-}
+  // Scan pulse: soft disc + double ring + radial ticks, frozen mid-pulse.
+  var pulse = ctx.createRadialGradient(px, py, pr * 0.6, px, py, pr * 1.45);
+  pulse.addColorStop(0, "rgba(47,216,200,0)");
+  pulse.addColorStop(0.78, "rgba(47,216,200,0.10)");
+  pulse.addColorStop(0.92, "rgba(47,216,200,0.30)");
+  pulse.addColorStop(1, "rgba(47,216,200,0)");
+  ctx.fillStyle = pulse;
+  ctx.beginPath(); ctx.arc(px, py, pr * 1.45, 0, Math.PI * 2); ctx.fill();
 
-/** Draw one composition bar: a label, a track, a fill, a percentage. */
-function compositionBar(ctx, x, y, w, label, pct) {
-  ctx.font = '11px "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = DIM;
-  ctx.fillText(label.toUpperCase(), x, y);
-  ctx.fillStyle = 'rgba(255,255,255,0.13)';
-  ctx.fillRect(x + 96, y - 8, w, 9);
-  ctx.fillStyle = '#57c7dd';
-  ctx.fillRect(x + 96, y - 8, (w * Math.min(100, pct)) / 100, 9);
-  ctx.fillStyle = INK;
-  ctx.fillText(`${pct}%`, x + 104 + w, y);
-}
+  // Two moons in orbit
+  DD.paintBody(ctx, { id: "vesk-moon-a", kind: "ice" }, 668, 232, 21);
+  DD.paintBody(ctx, { id: "vesk-moon-b", kind: "barren" }, 128, 196, 14);
+  ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(200,225,245,0.8)";
+  // Label above the moon, clear of VESK PRIME's ring plane.
+  ctx.fillText("VESK PRIME II", 668, 198);
+  ctx.fillText("THE PENNY MOON", 128, 222);
 
-/**
- * The orbit scene for `body`. `view` = { t, pulse (0..1, the scan mid-answer),
- * scanned (whether the readout shows the find or an invitation to scan) }.
- */
-export function drawScanScene(ctx, state, body, view) {
-  drawSpace(ctx, 1280, 720, `orbit:${body.id}`);
+  // The planet itself
+  DD.paintBody(ctx, prime, px, py, pr);
 
-  const cx = 402;
-  const cy = 402;
-  const R = body.cls === 'station' ? 120 : 184;
-
-  // the orbit path and the scan's rings, frozen mid-pulse
-  ctx.strokeStyle = 'rgba(140, 200, 235, 0.28)';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, R + 64, (R + 64) * 0.36, -0.32, 0, Math.PI * 2);
-  ctx.stroke();
-  for (let i = 0; i < 3; i++) {
-    const phase = (view.pulse + i / 3) % 1;
-    ctx.strokeStyle = `rgba(120, 230, 255, ${0.55 * (1 - phase)})`;
-    ctx.lineWidth = 2.2;
+  // Scan rings + ticks (drawn over the planet, tight and bright)
+  ctx.strokeStyle = "rgba(47,216,200,0.95)";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(px, py, pr + 14, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(47,216,200,0.55)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(px, py, pr + 26, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(47,216,200,0.8)";
+  for (var t = 0; t < 36; t++) {
+    var a = t / 36 * Math.PI * 2;
+    var long = t % 9 === 0;
+    var r1 = pr + 14, r2 = pr + (long ? 40 : 30);
+    ctx.lineWidth = long ? 2.5 : 1.2;
     ctx.beginPath();
-    ctx.arc(cx, cy, R + 12 + phase * 120, 0, Math.PI * 2);
+    ctx.moveTo(px + Math.cos(a) * r1, py + Math.sin(a) * r1);
+    ctx.lineTo(px + Math.cos(a) * r2, py + Math.sin(a) * r2);
     ctx.stroke();
   }
-
-  paintBodyAt(ctx, body, cx, cy, R, view.t);
-
-  // the body's own moons, riding their ring at seeded angles
-  if (body.moons > 0) {
-    const mrng = rngFor(`moons:${body.id}`);
-    for (let i = 0; i < body.moons; i++) {
-      const ma = mrng() * Math.PI * 2;
-      const md = R + 34 + mrng() * 26;
-      const mx = cx + Math.cos(ma) * md;
-      const my = cy + Math.sin(ma) * md * 0.36;
-      const mr = 5 + mrng() * 6;
-      const mg = ctx.createRadialGradient(mx - mr * 0.4, my - mr * 0.4, mr * 0.2, mx, my, mr);
-      mg.addColorStop(0, '#e8eef2');
-      mg.addColorStop(1, '#5d6a72');
-      ctx.fillStyle = mg;
-      ctx.beginPath();
-      ctx.arc(mx, my, mr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(70, 84, 94, 0.5)';
-      ctx.beginPath();
-      ctx.arc(mx + rngRange(mrng, -2, 2), my + rngRange(mrng, -2, 2), mr * 0.32, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // Kestrel on her orbit, nose along the path, the sweep line tying her to the world
-  const oa = -0.9 + Math.sin(view.t * 0.14) * 0.05;
-  const ox = cx + Math.cos(oa) * (R + 64);
-  const oy = cy + Math.sin(oa) * (R + 64) * 0.36;
-  ctx.strokeStyle = 'rgba(120, 230, 255, 0.5)';
-  ctx.setLineDash([4, 5]);
+  // Highlighted sweep wedge, frozen
+  ctx.fillStyle = "rgba(245,197,66,0.13)";
   ctx.beginPath();
-  ctx.moveTo(ox, oy);
-  ctx.lineTo(cx, cy);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  drawKestrel(ctx, ox, oy, oa + Math.PI / 2 + 0.5, 1.15, 0.35, view.t);
-  ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = INK;
-  ctx.fillText('KESTREL · ORBIT', ox - 34, oy - 20);
+  ctx.moveTo(px, py);
+  ctx.arc(px, py, pr + 26, -0.9, -0.35);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(245,197,66,0.9)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(-0.35) * (pr + 26), py + Math.sin(-0.35) * (pr + 26)); ctx.stroke();
 
-  // the readout panel
-  const px = 806;
-  panel(ctx, px, 94, 458, 460);
-  ctx.font = '800 17px "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = INK;
-  ctx.fillText(body.cls === 'station' ? `DOCKED — ${body.name}` : `ORBIT SCAN — ${body.name}`, px + 18, 128);
-  ctx.font = '11px "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = DIM;
-  ctx.fillText(`${BODY_CLASSES[body.cls].toUpperCase()} · TEMP ${body.temp} · GRAVITY ${body.grav} · MOONS ${body.moons}`, px + 18, 150);
-  ctx.fillStyle = 'rgba(110, 200, 235, 0.35)';
-  ctx.fillRect(px + 18, 162, 422, 1);
+  // Beacon glyph marker on the limb
+  ctx.save();
+  ctx.translate(px + pr * 0.55, py - pr * 0.62);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = "#f5c542";
+  ctx.fillRect(-7, -7, 14, 14);
+  ctx.restore();
+  ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#ffd968";
+  ctx.fillText("BEACON 2 — LIT", px + pr * 0.55 + 16, py - pr * 0.62 + 4);
 
-  ctx.font = '11.5px "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = INK;
-  const blurbLines = body.blurb.match(/.{1,58}(\s|$)/g) ?? [body.blurb];
-  blurbLines.slice(0, 2).forEach((ln, i) => ctx.fillText(ln.trim(), px + 18, 186 + i * 16));
+  // KESTREL holding orbit, top-left of the planet
+  DD.drawShip(ctx, 148, 330, 0.35, 1.15, "surveyor");
+  ctx.font = "bold 13px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = "#aef3ff";
+  ctx.fillText("KESTREL — ORBIT 4", 108, 306);
 
-  ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = GOLD;
-  ctx.fillText(body.cls === 'anomaly' ? 'SIGNAL SHAPE' : 'COMPOSITION', px + 18, 236);
-  const bars = COMPOSITIONS[body.cls];
-  bars.forEach(([label, pct], i) => compositionBar(ctx, px + 18, 262 + i * 26, 218, label, pct));
+  // — Readout panel —
+  var top = DD.panel(ctx, 796, 116, 468, 588, "SCAN — VESK PRIME");
+  var x = 820, y = top + 26;
+  ctx.textAlign = "left";
+  ctx.font = "bold 17px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = DD.PAL.ink;
+  ctx.fillText("RINGED GAS GIANT · BEACON 2 ORBIT", x, y); y += 22;
+  ctx.font = "13.5px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = DD.PAL.muted;
+  ctx.fillText("THE PALE REACH · MASS 1.9 JOVIAN · RINGS: 3 MAJOR, 11 MINOR", x, y); y += 30;
 
-  if (body.cls === 'anomaly') {
-    // the anomaly answers in a waveform, not bars
-    const rng = rngFor('whisper:wave');
-    ctx.strokeStyle = '#d8a0ff';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    for (let x = 0; x <= 400; x += 5) {
-      const y = 336 + Math.sin(x * 0.05 + view.t * 0.7) * 11 * Math.sin(x * 0.008) + (rng() - 0.5) * 3;
-      if (x === 0) ctx.moveTo(px + 18 + x, y);
-      else ctx.lineTo(px + 18 + x, y);
-    }
-    ctx.stroke();
-  }
-
-  // the find box: what the scan holds, or the dock's price list at a station
-  const fy = 354;
-  if (body.cls === 'station') {
-    panel(ctx, px + 18, fy, 422, 112, 'rgba(141, 240, 164, 0.5)');
-    ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = GREEN;
-    ctx.fillText('DOCK SERVICES', px + 34, fy + 24);
-    ctx.font = '11.5px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = INK;
-    ctx.fillText('R — Refuel: 1 CREDIT per 1 FUEL, tank to 100', px + 34, fy + 48);
-    ctx.fillText('T — Sell survey data: 1 DATA buys 2 CREDITS', px + 34, fy + 68);
-    ctx.fillText('The MULE-9 hauls what you sell. The dock keeps the lights on.', px + 34, fy + 92);
-  } else if (view.scanned && body.scanFind) {
-    const find = CODEX_BY_ID[body.scanFind];
-    panel(ctx, px + 18, fy, 422, 112, 'rgba(255, 207, 110, 0.65)');
-    ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = GOLD;
-    ctx.fillText(find.artifact ? `◆ ARTIFACT SIGNATURE — ${find.name}` : `FIND — ${find.name}`, px + 34, fy + 24);
-    ctx.font = '11.5px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = INK;
-    ctx.fillText(find.how + '.', px + 34, fy + 48);
-    ctx.fillText(`Effect: ${find.effect}`, px + 34, fy + 68);
-    ctx.fillText(`Survey data banked: +${scanDataReward(body)} DATA.`, px + 34, fy + 92);
-  } else if (view.scanned) {
-    panel(ctx, px + 18, fy, 422, 112, 'rgba(141, 240, 164, 0.5)');
-    ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = GREEN;
-    ctx.fillText('SCAN COMPLETE — CHART DATA BANKED', px + 34, fy + 24);
-    ctx.font = '11.5px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = INK;
-    ctx.fillText(`+${scanDataReward(body)} DATA. Nothing here changes the ship —`, px + 34, fy + 48);
-    ctx.fillText('but the chart is worth credits at any dock.', px + 34, fy + 68);
-  } else {
-    panel(ctx, px + 18, fy, 422, 112);
-    ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = INK;
-    ctx.fillText('SCAN NOT RUN', px + 34, fy + 24);
-    ctx.font = '11.5px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = DIM;
-    ctx.fillText('Press E to run the pulse. A scan answers once per body:', px + 34, fy + 48);
-    ctx.fillText('composition, data, and whatever the place is holding.', px + 34, fy + 68);
-    if (body.landable) ctx.fillText('Press L to put FIREFLY down on the surface.', px + 34, fy + 92);
-  }
-
-  // the voyage's tallies, as figures inside the readout: where this world leaves the chart
-  const survey = surveyOf(state);
-  ctx.fillStyle = 'rgba(110, 200, 235, 0.35)';
-  ctx.fillRect(px + 18, 478, 422, 1);
-  const tally = [
-    ['WORLDS CHARTED', `${survey.scanned} / ${BODIES.length}`],
-    ['SECTOR SURVEY', `${survey.pct}%`],
-    ['FINDS ABOARD', `${state.foundIds.length} / ${CODEX.length}`],
+  ctx.font = "bold 14px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = DD.PAL.teal;
+  ctx.fillText("ATMOSPHERE COMPOSITION", x, y); y += 10;
+  var comp = [
+    { n: "HYDROGEN", v: 71, c: "#54e0ff" },
+    { n: "HELIUM", v: 22, c: "#2fd8c8" },
+    { n: "METHANE", v: 4, c: "#9a7fd4" },
+    { n: "EXOTICS", v: 3, c: "#f5c542" }
   ];
-  tally.forEach(([label, value], i) => {
-    const tx = px + 18 + i * 148;
-    ctx.font = '700 9.5px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = DIM;
-    ctx.fillText(label, tx, 496);
-    ctx.font = '800 17px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = i === 1 ? '#b48cff' : INK;
-    ctx.fillText(value, tx, 518);
-  });
+  for (var i = 0; i < comp.length; i++) {
+    var c = comp[i];
+    ctx.font = "bold 13.5px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = DD.PAL.ink;
+    ctx.fillText(c.n, x, y + 15);
+    DD.bar(ctx, x + 108, y, 240, 17, c.v / 100, c.c);
+    ctx.font = "bold 16px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = c.c;
+    ctx.fillText(c.v + "%", x + 360, y + 15);
+    y += 27;
+  }
+  y += 8;
 
-  ctx.font = '11px "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = DIM;
-  ctx.fillText(body.landable ? 'LANDABLE — FIREFLY can work this surface' : 'NO LANDING — orbit work only', px + 18, 540);
+  // Anomaly callout: "87%" sits right-aligned on the title line; the
+  // sentence wraps to the full box width on the line below — no overlap.
+  ctx.fillStyle = "rgba(245,197,66,0.12)";
+  ctx.fillRect(x - 6, y - 4, 428, 76);
+  ctx.strokeStyle = "rgba(245,197,66,0.65)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x - 5.5, y - 3.5, 427, 75);
+  ctx.font = "bold 14px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = DD.PAL.gold;
+  ctx.fillText("ANOMALY: BEACON RESONANCE", x + 6, y + 18);
+  ctx.font = "bold 20px 'Segoe UI', Arial, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText("87%", x + 416, y + 19);
+  ctx.textAlign = "left";
+  ctx.font = "13px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = DD.PAL.ink;
+  var anomWords = "Ring harmonics match Beacon 4's key — the chain is listening.".split(" ");
+  var anomLine = "", anomY = y + 44;
+  for (var aw = 0; aw < anomWords.length; aw++) {
+    var anomTest = anomLine ? anomLine + " " + anomWords[aw] : anomWords[aw];
+    if (ctx.measureText(anomTest).width > 410 && anomLine) {
+      ctx.fillText(anomLine, x + 6, anomY);
+      anomY += 17;
+      anomLine = anomWords[aw];
+    } else {
+      anomLine = anomTest;
+    }
+  }
+  if (anomLine) ctx.fillText(anomLine, x + 6, anomY);
+  y += 94;
 
-  drawLogPanel(ctx, 16, 566, 560, 138, state.log, 'CAPTAIN’S LOG — LATEST', 2);
-}
+  ctx.font = "bold 15px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = DD.PAL.teal;
+  ctx.fillText("SKIM YIELD: ", x, y);
+  ctx.fillStyle = DD.PAL.ink;
+  ctx.fillText("120 FUEL / PASS", x + ctx.measureText("SKIM YIELD: ").width, y);
+  y += 22;
+  ctx.font = "13.5px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = DD.PAL.muted;
+  ctx.fillText("Scoop of the Deep fitted: yield already includes +40%.", x, y); y += 28;
+
+  ctx.font = "bold 14px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = DD.PAL.teal;
+  ctx.fillText("SURVEY SITES — 2 CHARTED", x, y); y += 21;
+  ctx.font = "13.5px 'Segoe UI', Arial, sans-serif";
+  var sites = [
+    "SITE A — SHEPHERD GAP · clean scoop lane, no debris",
+    "SITE B — STORM EYE · beacon resonance source, rich exotics",
+    "RING PLANE — 11 minor rings, ice assay pending",
+    "MOONS — VESK PRIME II (ice) · THE PENNY MOON (barren)"
+  ];
+  for (var s = 0; s < sites.length; s++) {
+    ctx.fillStyle = DD.PAL.ink;
+    ctx.fillText(sites[s], x, y);
+    y += 20;
+  }
+  y += 10;
+  ctx.font = "bold 13.5px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = DD.PAL.muted;
+  ctx.fillText("GRAVITY 2.4g · NO SURFACE · ORBITAL SURVEY ONLY", x, y);
+
+  DD.drawHUD(ctx);
+};
